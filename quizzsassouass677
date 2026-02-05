@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Love Quiz - Cadeaux Romantiques</title>
+<link href="https://fonts.googleapis.com/css?family=Pacifico|Quicksand:400,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --rose: #ffd1dc;
+  --rose-pale: #ffe4ec;
+  --blanc: #fff;
+  --rouge-doux: #ff6978;
+}
+html, body {
+  margin:0; padding:0; font-family:'Quicksand', sans-serif;
+  background: linear-gradient(135deg,var(--rose-pale),var(--rose));
+  color:#962445;
+}
+h1,h2,h3 { font-family:'Pacifico', cursive; color:var(--rouge-doux); }
+.container {
+  max-width: 430px; margin: 30px auto; background: var(--blanc);
+  border-radius: 1.5em; padding: 2em; text-align:center; box-shadow: 0 8px 32px #fcb6c5;
+}
+.quiz-btn {
+  padding: 0.8em 1em; margin:0.4em 0; border:none; border-radius:1em;
+  background: var(--rouge-doux); color:var(--blanc); cursor:pointer; font-size:1em;
+}
+.quiz-btn.selected { background:#fff6fa; color:var(--rouge-doux); border:2px solid var(--rose); }
+.gifts-area { display:flex; gap:1em; flex-wrap:wrap; justify-content:center; margin-top:2em; }
+.gift-card { flex:1 1 140px; min-width:130px; max-width:150px; padding:1em; border-radius:1.3em;
+  background: linear-gradient(135deg,#fff6fa,#ffe1ea); cursor:pointer; font-weight:bold; box-shadow:0 2px 16px #ffdeec3d;
+  transition: 0.25s; font-family: 'Quicksand', cursive;
+}
+.gift-card.selected { border:2px solid var(--rouge-doux); box-shadow:0 6px 32px #ffd1dc62; background: linear-gradient(135deg, var(--blanc) 85%, var(--rose-pale) 100%);}
+.hidden{display:none;}
+.overlay{position:fixed; left:0; top:0; right:0; bottom:0; background:rgba(255,209,220,0.96); display:flex; justify-content:center; align-items:center; z-index:100;}
+.modal { background:linear-gradient(135deg,#fff6fa,#ffe1ea); border-radius:2em; padding:2em; max-width:380px; position:relative; }
+.modal .close-btn { position:absolute; top:1em; right:1em; font-size:1.5em; border:none; background:none; cursor:pointer; color:#cc5e7f; opacity:0.7; }
+.modal .close-btn:hover {opacity:1;}
+#puzzle-container { display:grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap:2px; width:320px; max-width:90vw; aspect-ratio:1; margin:auto; }
+.puzzle-piece { background-image:url('images/bd-distance.png'); background-size: 400% 400%; cursor: grab; }
+.puzzle-piece.dragging { opacity:0.6; }
+@media(max-width:420px){ #puzzle-container{width:95vw;} }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>💘 Love Quiz !</h1>
+  <p>Réponds aux questions et découvre ton cadeau 😚</p>
+  <div id="quiz-area">
+    <div id="quiz-question"></div>
+    <div id="quiz-options"></div>
+    <button id="quiz-next-btn" class="quiz-btn" disabled>Suivant</button>
+  </div>
+
+  <div id="gifts-area" class="gifts-area hidden"></div>
+  <div id="modals-root"></div>
+</div>
+
+<script>
+// Quiz Data
+const quiz = [
+  {question:"Quelle est ma couleur préférée ?", options:["le marron de tes yeux","le rouge de tes cheveux","le orange"], answer:"le marron de tes yeux"},
+  {question:"Quel est mon nouveau couvre-feu ?", options:["minuit","6h du mat","j’ai le droit de sortir toute la nuit 🥳"], answer:"j’ai le droit de sortir toute la nuit 🥳"},
+  {question:"Quel est mon plat préféré ?", options:["tes joues","tes lèvres","tes cuisses"], answer:"tes joues"},
+  {question:"Est-ce que tu m’aimes ? 😇", options:["BIENSÛR","un peu trop","y’a pas d’autre réponse 😇"], answer:"BIENSÛR"}
+];
+const gifts = [
+  {id:1,title:"Une lettre 💌",type:"letter"},
+  {id:2,title:"Puzzle 4x4 🧩",type:"puzzle"}
+];
+
+const quizQuestion = document.getElementById('quiz-question');
+const quizOptions = document.getElementById('quiz-options');
+const nextBtn = document.getElementById('quiz-next-btn');
+const giftsArea = document.getElementById('gifts-area');
+const modalsRoot = document.getElementById('modals-root');
+
+let qIndex=0, chosenOption=null;
+
+function renderQuestion(){
+  const q = quiz[qIndex];
+  quizQuestion.textContent = q.question;
+  quizOptions.innerHTML='';
+  nextBtn.disabled=true;
+  chosenOption=null;
+  q.options.forEach(opt=>{
+    const btn = document.createElement('button');
+    btn.className='quiz-btn';
+    btn.textContent=opt;
+    btn.onclick=()=>{ Array.from(quizOptions.children).forEach(c=>c.classList.remove('selected')); btn.classList.add('selected'); chosenOption=opt; nextBtn.disabled=false; };
+    quizOptions.appendChild(btn);
+  });
+  nextBtn.textContent = (qIndex===quiz.length-1)?"Voir cadeaux !":"Suivant";
+}
+function validateAnswer(){
+  if(chosenOption===quiz[qIndex].answer){
+    qIndex<quiz.length-1? qIndex++ : showGifts();
+    renderQuestion();
+  } else { alert("Mauvaise réponse, réessaie !"); }
+}
+nextBtn.onclick=validateAnswer;
+renderQuestion();
+
+// Gifts
+function showGifts(){
+  document.getElementById('quiz-area').classList.add('hidden');
+  giftsArea.classList.remove('hidden');
+  gifts.forEach(g=>{
+    const div = document.createElement('div');
+    div.className='gift-card';
+    div.textContent=g.title;
+    div.onclick=()=>{ selectGift(g.type); };
+    giftsArea.appendChild(div);
+  });
+}
+function selectGift(type){
+  giftsArea.querySelectorAll('.gift-card').forEach(c=>c.classList.add('disabled'));
+  if(type==='letter'){ showLetterModal(); } else { showPuzzleModal(); }
+}
+
+// Letter modal
+function showLetterModal(){
+  modalsRoot.innerHTML=`<div class="overlay"><div class="modal">
+    <button class="close-btn" onclick="closeModal()">&times;</button>
+    <h2>Lettre d'amour 💌</h2>
+    <p>Mon amour, ma douce moitié,</p>
+    <p>Quand je pense à toi, mon cœur s'emballe. Ton rire est la plus belle mélodie, et ton regard, mon étoile qui scintille.</p>
+    <p>Chaque jour avec toi est une aventure, une découverte, une douce folie. Tu rends ma vie tellement plus belle, avec toi, tout est merveille.</p>
+    <p>Tes câlins sont mon refuge, tes mots doux, ma plus belle langue. Je ne pourrais imaginer ma vie sans toi, tu es tout pour moi, mon unique joie.</p>
+  </div></div>`;
+}
+function showPuzzleModal(){
+  modalsRoot.innerHTML=`<div class="overlay"><div class="modal">
+    <button class="close-btn" onclick="closeModal()">&times;</button>
+    <h2>Puzzle 4x4 🧩</h2>
+    <div id="puzzle-container"></div>
+    <p>Recompose l'image !</p>
+  </div></div>`;
+  initPuzzle4x4();
+}
+function closeModal(){ modalsRoot.innerHTML=''; }
+
+// Puzzle 4x4
+function initPuzzle4x4(){
+  const container = document.getElementById('puzzle-container');
+  container.innerHTML='';
+  const size=4;
+  let pieces=[];
+  for(let r=0;r<size;r++){
+    for(let c=0;c<size;c++){
+      const div = document.createElement('div');
+      div.className='puzzle-piece';
+      div.style.backgroundPosition=`${-c*100/(size-1)}% ${-r*100/(size-1)}%`;
+      div.setAttribute('data-pos',`${r}-${c}`);
+      div.draggable=true;
+      div.ondragstart=(e)=>{ e.dataTransfer.setData("text/plain", div.getAttribute('data-pos')); div.classList.add('dragging'); }
+      div.ondragend=(e)=>{ div.classList.remove('dragging'); }
+      div.ondragover=(e)=>{ e.preventDefault(); }
+      div.ondrop=(e)=>{ 
+        e.preventDefault(); 
+        const fromPos=e.dataTransfer.getData("text/plain");
+        const toPos=div.getAttribute('data-pos');
+        swapPieces(fromPos,toPos);
+      };
+      container.appendChild(div);
+      pieces.push(div);
+    }
+  }
+
+  function swapPieces(posA,posB){
+    const pieceA = container.querySelector(`[data-pos='${posA}']`);
+    const pieceB = container.querySelector(`[data-pos='${posB}']`);
+    const bgA = pieceA.style.backgroundPosition;
+    const bgB = pieceB.style.backgroundPosition;
+    pieceA.style.backgroundPosition=bgB;
+    pieceB.style.backgroundPosition=bgA;
+  }
+}
+</script>
+</body>
+</html>
